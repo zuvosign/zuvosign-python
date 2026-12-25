@@ -96,9 +96,11 @@
           "no_signer",
           "no_room",
           "send_and_send_at",
+          "signed_file_with_signers",
           "auto_fields_off",
           "auto_fields_and_fields",
           "text_tags_off",
+          "sender_notices_off",
           "field_recipient",
           "field_position",
           "witness_for",
@@ -154,7 +156,13 @@
           "sending_paused",
           "webhooks_paused",
           "webhooks_unavailable",
-          "embedded_unavailable"
+          "embedded_unavailable",
+          "organiser_off",
+          "label_exists",
+          "label_limit",
+          "label_name",
+          "label_color",
+          "label_not_yours"
         ]
       },
       "Envelope": {
@@ -209,6 +217,36 @@
             "items": {
               "type": "number"
             }
+          },
+          "notify": {
+            "description": "Present once sender notices are open. null: the account's choice.",
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "each",
+                  "done",
+                  "never"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiry_warning_days": {
+            "description": "Present once sender notices are open. null: the account's choice.",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reminder_hour": {
+            "description": "Present once sender notices are open. null: the account's choice.",
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "created_at": {
             "type": "string"
@@ -290,6 +328,13 @@
                 },
                 "signed_available": {
                   "type": "boolean"
+                },
+                "certificate_number": {
+                  "description": "The number on the certificate of completion (ZV-E-...), once finished.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -299,10 +344,15 @@
                 "page_sizes",
                 "sha256",
                 "signed_sha256",
-                "signed_available"
+                "signed_available",
+                "certificate_number"
               ],
               "additionalProperties": false
             }
+          },
+          "signed_with_signers": {
+            "type": "boolean",
+            "description": "true: the envelope was sent with sender_copy false, so the signed file went only to the people who signed (signed_available stays false for you)."
           },
           "recipients": {
             "type": "array",
@@ -371,6 +421,30 @@
               ],
               "additionalProperties": false
             }
+          },
+          "labels": {
+            "description": "The envelope's labels, private to your account or team. Present while labels are turned on for your account.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "color"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -393,6 +467,7 @@
           "external_id",
           "metadata",
           "documents",
+          "signed_with_signers",
           "recipients",
           "fields"
         ],
@@ -441,7 +516,8 @@
             "type": "string",
             "enum": [
               "email",
-              "embedded"
+              "embedded",
+              "in_person"
             ]
           },
           "language": {
@@ -1336,6 +1412,48 @@
                     },
                     "description": "Up to 20 keys of your own (letters, digits, dot, dash, underscore; 40 characters), each with a text value of up to 500 characters. Returned as given; never shown to signers."
                   },
+                  "notify": {
+                    "description": "When the account is emailed about this envelope: each (every signature), done (only when everyone is done) or never. A decline and an expiry always email. null: the account's choice. Webhook events are not changed by it.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "each",
+                          "done",
+                          "never"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "expiry_warning_days": {
+                    "description": "Days before the envelope expires that the account is warned by email, once (0: no warning). null: the account's choice (3 by default).",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 7
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reminder_hour": {
+                    "description": "The local hour (7 to 20) automatic reminders go at, in the signer's time zone when known, else the account's. Never between 21:00 and 07:00. null: the account's choice (9 by default).",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 7,
+                        "maximum": 20
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "documents": {
                     "description": "With application/json. With multipart/form-data, send the files as file parts instead.",
                     "maxItems": 10,
@@ -1421,6 +1539,23 @@
                         },
                         "email_code": {
                           "description": "Pro: the person proves their address with a 6-digit code we email them.",
+                          "type": "boolean"
+                        },
+                        "phone": {
+                          "description": "The person's mobile number with its country code, like +12025550123. Open while texts are open for your account (Pro); until then refused.",
+                          "type": "string",
+                          "maxLength": 32
+                        },
+                        "sms_code": {
+                          "description": "The person proves it is them with a 6-digit code we text to phone. Open while texts are open for your account.",
+                          "type": "boolean"
+                        },
+                        "sms_link": {
+                          "description": "The signing link is also sent by text to phone. Open while texts are open for your account.",
+                          "type": "boolean"
+                        },
+                        "sms_consent": {
+                          "description": "Required with sms_code or sms_link: you confirm the person agreed to get texts about this document.",
                           "type": "boolean"
                         },
                         "witness_for": {
@@ -1636,6 +1771,10 @@
                     "description": "The time zone you picked, shown back to you (\"Europe/Berlin\"). The time itself is send_at.",
                     "type": "string",
                     "maxLength": 60
+                  },
+                  "sender_copy": {
+                    "description": "false: the signed file goes only to the people who signed; this API and your website then answer that it is with the signers, while the state, the dates and the certificate number stay readable. You always keep the file you uploaded. Default: your application's choice (a copy for you).",
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -1740,6 +1879,71 @@
               "type": "string",
               "format": "date-time",
               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only envelopes with this label (lbl_...), or \"none\" for envelopes without a label. Turned on per account.",
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "sent_after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Sent at or after this time. Turned on per account.",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          },
+          {
+            "name": "sent_before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Sent before this time. Turned on per account.",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          },
+          {
+            "name": "completed_after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Completed at or after this time. Turned on per account.",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          },
+          {
+            "name": "completed_before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Completed before this time. Turned on per account.",
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            }
+          },
+          {
+            "name": "person",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "A recipient's name or email address, or part of it. Turned on per account.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
             }
           },
           {
@@ -2112,6 +2316,48 @@
                       "maxLength": 500
                     },
                     "description": "Up to 20 keys of your own (letters, digits, dot, dash, underscore; 40 characters), each with a text value of up to 500 characters. Returned as given; never shown to signers."
+                  },
+                  "notify": {
+                    "description": "When the account is emailed about this envelope: each (every signature), done (only when everyone is done) or never. A decline and an expiry always email. null: the account's choice. Webhook events are not changed by it.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "each",
+                          "done",
+                          "never"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "expiry_warning_days": {
+                    "description": "Days before the envelope expires that the account is warned by email, once (0: no warning). null: the account's choice (3 by default).",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 7
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reminder_hour": {
+                    "description": "The local hour (7 to 20) automatic reminders go at, in the signer's time zone when known, else the account's. Never between 21:00 and 07:00. null: the account's choice (9 by default).",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 7,
+                        "maximum": 20
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -2696,6 +2942,23 @@
                   },
                   "email_code": {
                     "description": "Pro: the person proves their address with a 6-digit code we email them.",
+                    "type": "boolean"
+                  },
+                  "phone": {
+                    "description": "The person's mobile number with its country code, like +12025550123. Open while texts are open for your account (Pro); until then refused.",
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "sms_code": {
+                    "description": "The person proves it is them with a 6-digit code we text to phone. Open while texts are open for your account.",
+                    "type": "boolean"
+                  },
+                  "sms_link": {
+                    "description": "The signing link is also sent by text to phone. Open while texts are open for your account.",
+                    "type": "boolean"
+                  },
+                  "sms_consent": {
+                    "description": "Required with sms_code or sms_link: you confirm the person agreed to get texts about this document.",
                     "type": "boolean"
                   },
                   "witness_for": {
@@ -4349,7 +4612,7 @@
           }
         ],
         "x-scopes": [
-          "read"
+          "files"
         ],
         "parameters": [
           {
@@ -5261,6 +5524,10 @@
                       "maxLength": 500
                     },
                     "description": "Up to 20 keys of your own (letters, digits, dot, dash, underscore; 40 characters), each with a text value of up to 500 characters. Returned as given; never shown to signers."
+                  },
+                  "sender_copy": {
+                    "description": "false: the signed file goes only to the people who signed; this API and your website then answer that it is with the signers, while the state, the dates and the certificate number stay readable. You always keep the file you uploaded. Default: your application's choice (a copy for you).",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -8672,6 +8939,781 @@
           }
         }
       }
+    },
+    "/v1/labels": {
+      "get": {
+        "operationId": "getLabels",
+        "summary": "List your labels",
+        "tags": [
+          "Labels"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "x-scopes": [
+          "read"
+        ],
+        "x-per-account": true,
+        "description": "Turned on per account. Until it is on for your account, this answers 404 like an unknown path.",
+        "parameters": [
+          {
+            "name": "ZuvoSign-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2026-12-17"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every label of your account (or of your team, which shares them), by name. At most 100.",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/Request-Id"
+              },
+              "ZuvoSign-Version": {
+                "$ref": "#/components/headers/ZuvoSign-Version"
+              },
+              "ZuvoSign-Mode": {
+                "$ref": "#/components/headers/ZuvoSign-Mode"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "const": "list"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "object": {
+                            "type": "string",
+                            "const": "label"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "color": {
+                            "type": "string",
+                            "enum": [
+                              "gray",
+                              "blue",
+                              "green",
+                              "yellow",
+                              "orange",
+                              "red",
+                              "purple",
+                              "pink"
+                            ]
+                          },
+                          "envelopes": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991,
+                            "description": "Envelopes of this account that carry it."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "object",
+                          "name",
+                          "color",
+                          "envelopes"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "postLabels",
+        "summary": "Make a label",
+        "tags": [
+          "Labels"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "x-scopes": [
+          "write"
+        ],
+        "x-per-account": true,
+        "description": "Turned on per account. Until it is on for your account, this answers 404 like an unknown path.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "description": "Repeat a request safely for 24 hours."
+          },
+          {
+            "name": "ZuvoSign-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2026-12-17"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The new label.",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/Request-Id"
+              },
+              "ZuvoSign-Version": {
+                "$ref": "#/components/headers/ZuvoSign-Version"
+              },
+              "ZuvoSign-Mode": {
+                "$ref": "#/components/headers/ZuvoSign-Mode"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "object": {
+                      "type": "string",
+                      "const": "label"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": "string",
+                      "enum": [
+                        "gray",
+                        "blue",
+                        "green",
+                        "yellow",
+                        "orange",
+                        "red",
+                        "purple",
+                        "pink"
+                      ]
+                    },
+                    "envelopes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Envelopes of this account that carry it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "object",
+                    "name",
+                    "color",
+                    "envelopes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "color": {
+                    "default": "gray",
+                    "type": "string",
+                    "enum": [
+                      "gray",
+                      "blue",
+                      "green",
+                      "yellow",
+                      "orange",
+                      "red",
+                      "purple",
+                      "pink"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/labels/{id}": {
+      "patch": {
+        "operationId": "patchLabelsById",
+        "summary": "Rename or recolour a label",
+        "tags": [
+          "Labels"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "x-scopes": [
+          "write"
+        ],
+        "x-per-account": true,
+        "description": "Turned on per account. Until it is on for your account, this answers 404 like an unknown path.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "description": "Repeat a request safely for 24 hours."
+          },
+          {
+            "name": "ZuvoSign-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2026-12-17"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The label.",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/Request-Id"
+              },
+              "ZuvoSign-Version": {
+                "$ref": "#/components/headers/ZuvoSign-Version"
+              },
+              "ZuvoSign-Mode": {
+                "$ref": "#/components/headers/ZuvoSign-Mode"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "object": {
+                      "type": "string",
+                      "const": "label"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": "string",
+                      "enum": [
+                        "gray",
+                        "blue",
+                        "green",
+                        "yellow",
+                        "orange",
+                        "red",
+                        "purple",
+                        "pink"
+                      ]
+                    },
+                    "envelopes": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Envelopes of this account that carry it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "object",
+                    "name",
+                    "color",
+                    "envelopes"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "color": {
+                    "type": "string",
+                    "enum": [
+                      "gray",
+                      "blue",
+                      "green",
+                      "yellow",
+                      "orange",
+                      "red",
+                      "purple",
+                      "pink"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteLabelsById",
+        "summary": "Delete a label (it comes off every envelope; no envelope is deleted)",
+        "tags": [
+          "Labels"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "x-scopes": [
+          "write"
+        ],
+        "x-per-account": true,
+        "description": "Turned on per account. Until it is on for your account, this answers 404 like an unknown path.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "description": "Repeat a request safely for 24 hours."
+          },
+          {
+            "name": "ZuvoSign-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2026-12-17"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "{ id, object: \"label\", deleted: true }",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/Request-Id"
+              },
+              "ZuvoSign-Version": {
+                "$ref": "#/components/headers/ZuvoSign-Version"
+              },
+              "ZuvoSign-Mode": {
+                "$ref": "#/components/headers/ZuvoSign-Mode"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "object": {
+                      "type": "string",
+                      "const": "label"
+                    },
+                    "deleted": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "object",
+                    "deleted"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/envelopes/{id}/labels": {
+      "post": {
+        "operationId": "postEnvelopesByIdLabels",
+        "summary": "Put labels on an envelope or take them off",
+        "tags": [
+          "Labels"
+        ],
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "x-scopes": [
+          "write"
+        ],
+        "x-per-account": true,
+        "description": "Turned on per account. Until it is on for your account, this answers 404 like an unknown path.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "description": "Repeat a request safely for 24 hours."
+          },
+          {
+            "name": "ZuvoSign-Version",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2026-12-17"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The envelope, with its labels.",
+            "headers": {
+              "Request-Id": {
+                "$ref": "#/components/headers/Request-Id"
+              },
+              "ZuvoSign-Version": {
+                "$ref": "#/components/headers/ZuvoSign-Version"
+              },
+              "ZuvoSign-Mode": {
+                "$ref": "#/components/headers/ZuvoSign-Mode"
+              },
+              "RateLimit-Limit": {
+                "$ref": "#/components/headers/RateLimit-Limit"
+              },
+              "RateLimit-Remaining": {
+                "$ref": "#/components/headers/RateLimit-Remaining"
+              },
+              "RateLimit-Reset": {
+                "$ref": "#/components/headers/RateLimit-Reset"
+              },
+              "Idempotent-Replayed": {
+                "$ref": "#/components/headers/Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "500": {
+            "$ref": "#/components/responses/E500"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "add": {
+                    "default": [],
+                    "description": "Label ids to put on the envelope (at most 10 labels on one envelope).",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^lbl_[0-9a-f]{32}$"
+                    }
+                  },
+                  "remove": {
+                    "default": [],
+                    "description": "Label ids to take off.",
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^lbl_[0-9a-f]{32}$"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
     }
   },
   "webhooks": {
@@ -8830,6 +9872,13 @@
                             "properties": {
                               "id": {
                                 "type": "string"
+                              },
+                              "delivery": {
+                                "type": "string",
+                                "enum": [
+                                  "in_person"
+                                ],
+                                "description": "Only for a person who signs in person on the sender's device."
                               }
                             },
                             "required": [
@@ -8935,6 +9984,13 @@
                             "properties": {
                               "id": {
                                 "type": "string"
+                              },
+                              "delivery": {
+                                "type": "string",
+                                "enum": [
+                                  "in_person"
+                                ],
+                                "description": "Only for a person who signs in person on the sender's device."
                               }
                             },
                             "required": [
@@ -9040,6 +10096,13 @@
                             "properties": {
                               "id": {
                                 "type": "string"
+                              },
+                              "delivery": {
+                                "type": "string",
+                                "enum": [
+                                  "in_person"
+                                ],
+                                "description": "Only for a person who signs in person on the sender's device."
                               }
                             },
                             "required": [
@@ -9145,6 +10208,13 @@
                             "properties": {
                               "id": {
                                 "type": "string"
+                              },
+                              "delivery": {
+                                "type": "string",
+                                "enum": [
+                                  "in_person"
+                                ],
+                                "description": "Only for a person who signs in person on the sender's device."
                               }
                             },
                             "required": [
@@ -9250,6 +10320,13 @@
                             "properties": {
                               "id": {
                                 "type": "string"
+                              },
+                              "delivery": {
+                                "type": "string",
+                                "enum": [
+                                  "in_person"
+                                ],
+                                "description": "Only for a person who signs in person on the sender's device."
                               }
                             },
                             "required": [
@@ -9355,6 +10432,13 @@
                             "properties": {
                               "id": {
                                 "type": "string"
+                              },
+                              "delivery": {
+                                "type": "string",
+                                "enum": [
+                                  "in_person"
+                                ],
+                                "description": "Only for a person who signs in person on the sender's device."
                               }
                             },
                             "required": [
@@ -9460,6 +10544,13 @@
                             "properties": {
                               "id": {
                                 "type": "string"
+                              },
+                              "delivery": {
+                                "type": "string",
+                                "enum": [
+                                  "in_person"
+                                ],
+                                "description": "Only for a person who signs in person on the sender's device."
                               }
                             },
                             "required": [
@@ -9565,6 +10656,13 @@
                             "properties": {
                               "id": {
                                 "type": "string"
+                              },
+                              "delivery": {
+                                "type": "string",
+                                "enum": [
+                                  "in_person"
+                                ],
+                                "description": "Only for a person who signs in person on the sender's device."
                               }
                             },
                             "required": [
@@ -9687,6 +10785,13 @@
                                 "properties": {
                                   "id": {
                                     "type": "string"
+                                  },
+                                  "delivery": {
+                                    "type": "string",
+                                    "enum": [
+                                      "in_person"
+                                    ],
+                                    "description": "Only for a person who signs in person on the sender's device."
                                   }
                                 },
                                 "required": [
@@ -10196,6 +11301,11 @@
       "meaning": "Use send or send_at, not both."
     },
     {
+      "code": "signed_file_with_signers",
+      "status": 409,
+      "meaning": "Sent with sender_copy false: the signed file went only to the people who signed. The original, the state, the dates and the certificate number stay readable."
+    },
+    {
       "code": "auto_fields_off",
       "status": 400,
       "meaning": "auto_fields is not open for your account."
@@ -10209,6 +11319,11 @@
       "code": "text_tags_off",
       "status": 400,
       "meaning": "Text tags are not open for your account."
+    },
+    {
+      "code": "sender_notices_off",
+      "status": 400,
+      "meaning": "notify, expiry_warning_days and reminder_hour are not open yet."
     },
     {
       "code": "field_recipient",
@@ -10489,6 +11604,36 @@
       "code": "embedded_unavailable",
       "status": 503,
       "meaning": "Embedded signing is not available right now."
+    },
+    {
+      "code": "organiser_off",
+      "status": 400,
+      "meaning": "Labels and the label, sent, completed and person filters are not open for your account."
+    },
+    {
+      "code": "label_exists",
+      "status": 409,
+      "meaning": "A label with that name exists already (names are compared without case)."
+    },
+    {
+      "code": "label_limit",
+      "status": 409,
+      "meaning": "100 labels is the most there can be, or the envelope carries 10 labels already."
+    },
+    {
+      "code": "label_name",
+      "status": 400,
+      "meaning": "A label's name is 1 to 40 characters, without control characters or markup."
+    },
+    {
+      "code": "label_color",
+      "status": 400,
+      "meaning": "The colour is not one of the eight."
+    },
+    {
+      "code": "label_not_yours",
+      "status": 403,
+      "meaning": "Only the person who made a team label, or the team's Owner, can change it."
     }
   ],
   "x-webhook-signature": {

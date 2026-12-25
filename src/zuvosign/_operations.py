@@ -67,4 +67,9 @@ OPERATIONS: Dict[str, Operation] = {
     "postContacts": Operation("POST", "/v1/contacts", "contacts", "create", multipart=False, binary=False, cursor_param=None, next_field=None),
     "deleteContactsById": Operation("DELETE", "/v1/contacts/{id}", "contacts", "delete", multipart=False, binary=False, cursor_param=None, next_field=None),
     "getBrand": Operation("GET", "/v1/brand", "brand", "get", multipart=False, binary=False, cursor_param=None, next_field=None),
+    "getLabels": Operation("GET", "/v1/labels", "labels", "list", multipart=False, binary=False, cursor_param=None, next_field=None),
+    "postLabels": Operation("POST", "/v1/labels", "labels", "create", multipart=False, binary=False, cursor_param=None, next_field=None),
+    "patchLabelsById": Operation("PATCH", "/v1/labels/{id}", "labels", "update", multipart=False, binary=False, cursor_param=None, next_field=None),
+    "deleteLabelsById": Operation("DELETE", "/v1/labels/{id}", "labels", "delete", multipart=False, binary=False, cursor_param=None, next_field=None),
+    "postEnvelopesByIdLabels": Operation("POST", "/v1/envelopes/{id}/labels", "envelopes", "set_labels", multipart=False, binary=False, cursor_param=None, next_field=None),
 }

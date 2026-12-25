@@ -8,7 +8,7 @@ from typing import Literal, TypedDict
 
 
 # The codes of the API's own checks. The website's services may add codes of their own: switch on error.type first.
-ErrorCode = Literal["parameter_invalid", "invalid_json", "invalid_multipart", "invalid_version", "invalid_cursor", "invalid_input", "request_aborted", "idempotency_key_invalid", "no_file", "no_document", "no_signer", "no_room", "send_and_send_at", "auto_fields_off", "auto_fields_and_fields", "text_tags_off", "field_recipient", "field_position", "witness_for", "bulk_person_missing", "test_mode_only", "not_in_test_mode", "not_embedded", "no_embed_origins", "origin_not_listed", "webhook_url_refused", "activity_feed_off", "missing_api_key", "invalid_api_key", "api_key_revoked", "api_key_expired", "invalid_access_token", "balance_empty", "missing_scope", "ip_not_allowed", "network_not_allowed", "role_without_api", "no_right", "account_suspended", "application_suspended", "live_not_open", "plan_ended", "monthly_document_limit", "embedded_not_in_plan", "webhook_endpoint_limit", "not_for_connected_apps", "cors_refused", "resource_missing", "route_not_found", "idempotency_key_in_use", "idempotency_key_reused", "nobody_to_remind", "not_open", "not_their_turn", "held", "endpoint_off", "file_too_large", "body_too_large", "too_many_rows", "unsupported_content_type", "anchor_not_found", "text_tag_invalid", "pdf_unreadable", "rate_limited", "too_many_failed_keys", "too_many_concurrent", "envelope_polled_too_often", "server_error", "sending_paused", "webhooks_paused", "webhooks_unavailable", "embedded_unavailable"]
+ErrorCode = Literal["parameter_invalid", "invalid_json", "invalid_multipart", "invalid_version", "invalid_cursor", "invalid_input", "request_aborted", "idempotency_key_invalid", "no_file", "no_document", "no_signer", "no_room", "send_and_send_at", "signed_file_with_signers", "auto_fields_off", "auto_fields_and_fields", "text_tags_off", "sender_notices_off", "field_recipient", "field_position", "witness_for", "bulk_person_missing", "test_mode_only", "not_in_test_mode", "not_embedded", "no_embed_origins", "origin_not_listed", "webhook_url_refused", "activity_feed_off", "missing_api_key", "invalid_api_key", "api_key_revoked", "api_key_expired", "invalid_access_token", "balance_empty", "missing_scope", "ip_not_allowed", "network_not_allowed", "role_without_api", "no_right", "account_suspended", "application_suspended", "live_not_open", "plan_ended", "monthly_document_limit", "embedded_not_in_plan", "webhook_endpoint_limit", "not_for_connected_apps", "cors_refused", "resource_missing", "route_not_found", "idempotency_key_in_use", "idempotency_key_reused", "nobody_to_remind", "not_open", "not_their_turn", "held", "endpoint_off", "file_too_large", "body_too_large", "too_many_rows", "unsupported_content_type", "anchor_not_found", "text_tag_invalid", "pdf_unreadable", "rate_limited", "too_many_failed_keys", "too_many_concurrent", "envelope_polled_too_often", "server_error", "sending_paused", "webhooks_paused", "webhooks_unavailable", "embedded_unavailable", "organiser_off", "label_exists", "label_limit", "label_name", "label_color", "label_not_yours"]
 
 
 class ErrorError(TypedDict):
@@ -33,6 +33,8 @@ class EnvelopeDocument(TypedDict):
     sha256: str
     signed_sha256: Optional[str]
     signed_available: bool
+    # The number on the certificate of completion (ZV-E-...), once finished.
+    certificate_number: Optional[str]
 
 
 class Recipient(TypedDict):
@@ -43,7 +45,7 @@ class Recipient(TypedDict):
     role: Literal["signer", "approver", "witness", "cc"]
     order: float
     status: Literal["waiting", "sent", "viewed", "signed", "declined", "reassigned"]
-    delivery: Literal["email", "embedded"]
+    delivery: Literal["email", "embedded", "in_person"]
     language: Optional[str]
     is_turn: bool
     sent_at: Optional[str]
@@ -69,30 +71,50 @@ class EnvelopeField(TypedDict):
     filled: bool
 
 
-class Envelope(TypedDict):
+class EnvelopeLabel(TypedDict):
     id: str
-    object: Literal["envelope"]
-    mode: Literal["test", "live"]
-    title: str
-    status: Literal["draft", "sent", "completed", "declined", "voided", "expired"]
-    # Sent, and waiting for our review before anyone is emailed.
-    held: bool
-    scheduled_at: Optional[str]
-    sequential: bool
-    expires_in_days: float
-    reminder_days: List[float]
-    created_at: str
-    sent_at: Optional[str]
-    expires_at: Optional[str]
-    completed_at: Optional[str]
-    void_reason: Optional[str]
-    # The finished files carry our seal and a trusted timestamp. Always false in test mode.
-    sealed: bool
-    external_id: Optional[str]
-    metadata: Dict[str, str]
-    documents: List[EnvelopeDocument]
-    recipients: List[Recipient]
-    fields: List[EnvelopeField]
+    name: str
+    color: str
+
+
+_EnvelopeRequired = TypedDict(
+    "_EnvelopeRequired",
+    {
+        "id": str,
+        "object": Literal["envelope"],
+        "mode": Literal["test", "live"],
+        "title": str,
+        "status": Literal["draft", "sent", "completed", "declined", "voided", "expired"],
+        "held": bool,
+        "scheduled_at": Optional[str],
+        "sequential": bool,
+        "expires_in_days": float,
+        "reminder_days": List[float],
+        "created_at": str,
+        "sent_at": Optional[str],
+        "expires_at": Optional[str],
+        "completed_at": Optional[str],
+        "void_reason": Optional[str],
+        "sealed": bool,
+        "external_id": Optional[str],
+        "metadata": Dict[str, str],
+        "documents": List[EnvelopeDocument],
+        "signed_with_signers": bool,
+        "recipients": List[Recipient],
+        "fields": List[EnvelopeField],
+    },
+)
+
+
+class Envelope(_EnvelopeRequired, total=False):
+    # Present once sender notices are open. null: the account's choice.
+    notify: Optional[Literal["each", "done", "never"]]
+    # Present once sender notices are open. null: the account's choice.
+    expiry_warning_days: Optional[float]
+    # Present once sender notices are open. null: the account's choice.
+    reminder_hour: Optional[float]
+    # The envelope's labels, private to your account or team. Present while labels are turned on for your account.
+    labels: List[EnvelopeLabel]
 
 
 class TemplateRole(TypedDict):
@@ -217,6 +239,14 @@ class EnvelopesCreateParamsRecipient(_EnvelopesCreateParamsRecipientRequired, to
     access_code: str
     # Pro: the person proves their address with a 6-digit code we email them.
     email_code: bool
+    # The person's mobile number with its country code, like +12025550123. Open while texts are open for your account (Pro); until then refused.
+    phone: str
+    # The person proves it is them with a 6-digit code we text to phone. Open while texts are open for your account.
+    sms_code: bool
+    # The signing link is also sent by text to phone. Open while texts are open for your account.
+    sms_link: bool
+    # Required with sms_code or sms_link: you confirm the person agreed to get texts about this document.
+    sms_consent: bool
     # For a witness: the index (from 0) of the signer in this list they witness.
     witness_for: int
     # embedded: never emailed; you show the signing page inside your own site (needs the embedded scope and embedded signing in your plan).
@@ -296,6 +326,12 @@ class EnvelopesCreateParams(TypedDict, total=False):
     external_id: str
     # Up to 20 keys of your own (letters, digits, dot, dash, underscore; 40 characters), each with a text value of up to 500 characters. Returned as given; never shown to signers.
     metadata: Dict[str, str]
+    # When the account is emailed about this envelope: each (every signature), done (only when everyone is done) or never. A decline and an expiry always email. null: the account's choice. Webhook events are not changed by it.
+    notify: Optional[Literal["each", "done", "never"]]
+    # Days before the envelope expires that the account is warned by email, once (0: no warning). null: the account's choice (3 by default).
+    expiry_warning_days: Optional[int]
+    # The local hour (7 to 20) automatic reminders go at, in the signer's time zone when known, else the account's. Never between 21:00 and 07:00. null: the account's choice (9 by default).
+    reminder_hour: Optional[int]
     # With application/json. With multipart/form-data, send the files as file parts instead.
     documents: List[EnvelopesCreateParamsDocument]
     recipients: List[EnvelopesCreateParamsRecipient]
@@ -312,6 +348,8 @@ class EnvelopesCreateParams(TypedDict, total=False):
     send_at: str
     # The time zone you picked, shown back to you ("Europe/Berlin"). The time itself is send_at.
     send_zone: str
+    # false: the signed file goes only to the people who signed; this API and your website then answer that it is with the signers, while the state, the dates and the certificate number stay readable. You always keep the file you uploaded. Default: your application's choice (a copy for you).
+    sender_copy: bool
 
 
 # Query of GET /v1/envelopes.
@@ -322,6 +360,18 @@ class EnvelopesListParams(TypedDict, total=False):
     external_id: str
     created_after: str
     created_before: str
+    # Only envelopes with this label (lbl_...), or "none" for envelopes without a label. Turned on per account.
+    label: str
+    # Sent at or after this time. Turned on per account.
+    sent_after: str
+    # Sent before this time. Turned on per account.
+    sent_before: str
+    # Completed at or after this time. Turned on per account.
+    completed_after: str
+    # Completed before this time. Turned on per account.
+    completed_before: str
+    # A recipient's name or email address, or part of it. Turned on per account.
+    person: str
 
 
 class EnvelopesListResponse(TypedDict):
@@ -350,6 +400,12 @@ class EnvelopesUpdateParams(TypedDict, total=False):
     external_id: str
     # Up to 20 keys of your own (letters, digits, dot, dash, underscore; 40 characters), each with a text value of up to 500 characters. Returned as given; never shown to signers.
     metadata: Dict[str, str]
+    # When the account is emailed about this envelope: each (every signature), done (only when everyone is done) or never. A decline and an expiry always email. null: the account's choice. Webhook events are not changed by it.
+    notify: Optional[Literal["each", "done", "never"]]
+    # Days before the envelope expires that the account is warned by email, once (0: no warning). null: the account's choice (3 by default).
+    expiry_warning_days: Optional[int]
+    # The local hour (7 to 20) automatic reminders go at, in the signer's time zone when known, else the account's. Never between 21:00 and 07:00. null: the account's choice (9 by default).
+    reminder_hour: Optional[int]
 
 
 class EnvelopesDeleteResponse(TypedDict):
@@ -387,6 +443,14 @@ class RecipientsAddParams(_RecipientsAddParamsRequired, total=False):
     access_code: str
     # Pro: the person proves their address with a 6-digit code we email them.
     email_code: bool
+    # The person's mobile number with its country code, like +12025550123. Open while texts are open for your account (Pro); until then refused.
+    phone: str
+    # The person proves it is them with a 6-digit code we text to phone. Open while texts are open for your account.
+    sms_code: bool
+    # The signing link is also sent by text to phone. Open while texts are open for your account.
+    sms_link: bool
+    # Required with sms_code or sms_link: you confirm the person agreed to get texts about this document.
+    sms_consent: bool
     # For a witness: the index (from 0) of the signer in this list they witness.
     witness_for: int
     # embedded: never emailed; you show the signing page inside your own site (needs the embedded scope and embedded signing in your plan).
@@ -629,6 +693,8 @@ class TemplatesSendParams(_TemplatesSendParamsRequired, total=False):
     external_id: str
     # Up to 20 keys of your own (letters, digits, dot, dash, underscore; 40 characters), each with a text value of up to 500 characters. Returned as given; never shown to signers.
     metadata: Dict[str, str]
+    # false: the signed file goes only to the people who signed; this API and your website then answer that it is with the signers, while the state, the dates and the certificate number stay readable. You always keep the file you uploaded. Default: your application's choice (a copy for you).
+    sender_copy: bool
 
 
 class TemplatesBulkSendParamsRowPeopleItem(TypedDict):
@@ -929,6 +995,73 @@ class BrandGetResponse(TypedDict):
     color: Optional[str]
 
 
+class LabelsListResponseDataItem(TypedDict):
+    id: str
+    object: Literal["label"]
+    name: str
+    color: Literal["gray", "blue", "green", "yellow", "orange", "red", "purple", "pink"]
+    # Envelopes of this account that carry it.
+    envelopes: int
+
+
+class LabelsListResponse(TypedDict):
+    object: Literal["list"]
+    data: List[LabelsListResponseDataItem]
+    has_more: bool
+    next_cursor: Optional[str]
+
+
+# Body of POST /v1/labels.
+_LabelsCreateParamsRequired = TypedDict(
+    "_LabelsCreateParamsRequired",
+    {
+        "name": str,
+    },
+)
+
+
+class LabelsCreateParams(_LabelsCreateParamsRequired, total=False):
+    color: Literal["gray", "blue", "green", "yellow", "orange", "red", "purple", "pink"]
+
+
+class LabelsCreateResponse(TypedDict):
+    id: str
+    object: Literal["label"]
+    name: str
+    color: Literal["gray", "blue", "green", "yellow", "orange", "red", "purple", "pink"]
+    # Envelopes of this account that carry it.
+    envelopes: int
+
+
+# Body of PATCH /v1/labels/{id}.
+class LabelsUpdateParams(TypedDict, total=False):
+    name: str
+    color: Literal["gray", "blue", "green", "yellow", "orange", "red", "purple", "pink"]
+
+
+class LabelsUpdateResponse(TypedDict):
+    id: str
+    object: Literal["label"]
+    name: str
+    color: Literal["gray", "blue", "green", "yellow", "orange", "red", "purple", "pink"]
+    # Envelopes of this account that carry it.
+    envelopes: int
+
+
+class LabelsDeleteResponse(TypedDict):
+    id: str
+    object: Literal["label"]
+    deleted: Literal[True]
+
+
+# Body of POST /v1/envelopes/{id}/labels.
+class EnvelopesSetLabelsParams(TypedDict, total=False):
+    # Label ids to put on the envelope (at most 10 labels on one envelope).
+    add: List[str]
+    # Label ids to take off.
+    remove: List[str]
+
+
 class EnvelopeCreatedEventData(TypedDict):
     envelope_id: str
 
@@ -952,8 +1085,17 @@ class EnvelopeSentEventDataEnvelope(TypedDict):
     external_id: Optional[str]
 
 
-class EnvelopeSentEventDataRecipient(TypedDict):
-    id: str
+_EnvelopeSentEventDataRecipientRequired = TypedDict(
+    "_EnvelopeSentEventDataRecipientRequired",
+    {
+        "id": str,
+    },
+)
+
+
+class EnvelopeSentEventDataRecipient(_EnvelopeSentEventDataRecipientRequired, total=False):
+    # Only for a person who signs in person on the sender's device.
+    delivery: Literal["in_person"]
 
 
 _EnvelopeSentEventDataRequired = TypedDict(
@@ -987,8 +1129,17 @@ class EnvelopeViewedEventDataEnvelope(TypedDict):
     external_id: Optional[str]
 
 
-class EnvelopeViewedEventDataRecipient(TypedDict):
-    id: str
+_EnvelopeViewedEventDataRecipientRequired = TypedDict(
+    "_EnvelopeViewedEventDataRecipientRequired",
+    {
+        "id": str,
+    },
+)
+
+
+class EnvelopeViewedEventDataRecipient(_EnvelopeViewedEventDataRecipientRequired, total=False):
+    # Only for a person who signs in person on the sender's device.
+    delivery: Literal["in_person"]
 
 
 _EnvelopeViewedEventDataRequired = TypedDict(
@@ -1022,8 +1173,17 @@ class EnvelopeSignedEventDataEnvelope(TypedDict):
     external_id: Optional[str]
 
 
-class EnvelopeSignedEventDataRecipient(TypedDict):
-    id: str
+_EnvelopeSignedEventDataRecipientRequired = TypedDict(
+    "_EnvelopeSignedEventDataRecipientRequired",
+    {
+        "id": str,
+    },
+)
+
+
+class EnvelopeSignedEventDataRecipient(_EnvelopeSignedEventDataRecipientRequired, total=False):
+    # Only for a person who signs in person on the sender's device.
+    delivery: Literal["in_person"]
 
 
 _EnvelopeSignedEventDataRequired = TypedDict(
@@ -1057,8 +1217,17 @@ class EnvelopeCompletedEventDataEnvelope(TypedDict):
     external_id: Optional[str]
 
 
-class EnvelopeCompletedEventDataRecipient(TypedDict):
-    id: str
+_EnvelopeCompletedEventDataRecipientRequired = TypedDict(
+    "_EnvelopeCompletedEventDataRecipientRequired",
+    {
+        "id": str,
+    },
+)
+
+
+class EnvelopeCompletedEventDataRecipient(_EnvelopeCompletedEventDataRecipientRequired, total=False):
+    # Only for a person who signs in person on the sender's device.
+    delivery: Literal["in_person"]
 
 
 _EnvelopeCompletedEventDataRequired = TypedDict(
@@ -1092,8 +1261,17 @@ class EnvelopeDeclinedEventDataEnvelope(TypedDict):
     external_id: Optional[str]
 
 
-class EnvelopeDeclinedEventDataRecipient(TypedDict):
-    id: str
+_EnvelopeDeclinedEventDataRecipientRequired = TypedDict(
+    "_EnvelopeDeclinedEventDataRecipientRequired",
+    {
+        "id": str,
+    },
+)
+
+
+class EnvelopeDeclinedEventDataRecipient(_EnvelopeDeclinedEventDataRecipientRequired, total=False):
+    # Only for a person who signs in person on the sender's device.
+    delivery: Literal["in_person"]
 
 
 _EnvelopeDeclinedEventDataRequired = TypedDict(
@@ -1127,8 +1305,17 @@ class EnvelopeVoidedEventDataEnvelope(TypedDict):
     external_id: Optional[str]
 
 
-class EnvelopeVoidedEventDataRecipient(TypedDict):
-    id: str
+_EnvelopeVoidedEventDataRecipientRequired = TypedDict(
+    "_EnvelopeVoidedEventDataRecipientRequired",
+    {
+        "id": str,
+    },
+)
+
+
+class EnvelopeVoidedEventDataRecipient(_EnvelopeVoidedEventDataRecipientRequired, total=False):
+    # Only for a person who signs in person on the sender's device.
+    delivery: Literal["in_person"]
 
 
 _EnvelopeVoidedEventDataRequired = TypedDict(
@@ -1162,8 +1349,17 @@ class EnvelopeExpiredEventDataEnvelope(TypedDict):
     external_id: Optional[str]
 
 
-class EnvelopeExpiredEventDataRecipient(TypedDict):
-    id: str
+_EnvelopeExpiredEventDataRecipientRequired = TypedDict(
+    "_EnvelopeExpiredEventDataRecipientRequired",
+    {
+        "id": str,
+    },
+)
+
+
+class EnvelopeExpiredEventDataRecipient(_EnvelopeExpiredEventDataRecipientRequired, total=False):
+    # Only for a person who signs in person on the sender's device.
+    delivery: Literal["in_person"]
 
 
 _EnvelopeExpiredEventDataRequired = TypedDict(
@@ -1197,8 +1393,17 @@ class RecipientDeliveryFailedEventDataEnvelope(TypedDict):
     external_id: Optional[str]
 
 
-class RecipientDeliveryFailedEventDataRecipient(TypedDict):
-    id: str
+_RecipientDeliveryFailedEventDataRecipientRequired = TypedDict(
+    "_RecipientDeliveryFailedEventDataRecipientRequired",
+    {
+        "id": str,
+    },
+)
+
+
+class RecipientDeliveryFailedEventDataRecipient(_RecipientDeliveryFailedEventDataRecipientRequired, total=False):
+    # Only for a person who signs in person on the sender's device.
+    delivery: Literal["in_person"]
 
 
 _RecipientDeliveryFailedEventDataRequired = TypedDict(
@@ -1417,9 +1622,11 @@ ERROR_CODES: Tuple[str, ...] = (
     "no_signer",
     "no_room",
     "send_and_send_at",
+    "signed_file_with_signers",
     "auto_fields_off",
     "auto_fields_and_fields",
     "text_tags_off",
+    "sender_notices_off",
     "field_recipient",
     "field_position",
     "witness_for",
@@ -1476,6 +1683,12 @@ ERROR_CODES: Tuple[str, ...] = (
     "webhooks_paused",
     "webhooks_unavailable",
     "embedded_unavailable",
+    "organiser_off",
+    "label_exists",
+    "label_limit",
+    "label_name",
+    "label_color",
+    "label_not_yours",
 )
 
 API_VERSION = "2026-12-17"

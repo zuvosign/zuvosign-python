@@ -1,7 +1,7 @@
 """Against a real ZuvoSign API in test mode. Skipped unless these are set:
 
     ZUVOSIGN_TEST_BASE_URL   e.g. http://127.0.0.1:4000
-    ZUVOSIGN_TEST_KEY        a test key (zs_test_...) with the read, write, send and webhooks scopes
+    ZUVOSIGN_TEST_KEY        a test key (zs_test_...) with the read, files, write, send and webhooks scopes
     ZUVOSIGN_TEST_PDF        a path to a PDF (one page or more)
 """
 

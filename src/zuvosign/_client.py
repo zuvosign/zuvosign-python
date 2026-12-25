@@ -15,6 +15,7 @@ from .errors import ConfigurationError, ZuvoSignError
 from .resources import (
     AsyncBrand,
     AsyncContacts,
+    AsyncLabels,
     AsyncEnvelopes,
     AsyncEvents,
     AsyncRecipients,
@@ -25,6 +26,7 @@ from .resources import (
     AsyncWebhookEndpoints,
     Brand,
     Contacts,
+    Labels,
     Envelopes,
     Events,
     Recipients,
@@ -130,6 +132,7 @@ class ZuvoSign(_Base):
         self.team = Team(self)
         self.contacts = Contacts(self)
         self.brand = Brand(self)
+        self.labels = Labels(self)
 
     # ----------------------------------------------------------------- lifecycle
     def close(self) -> None:
@@ -254,6 +257,7 @@ class AsyncZuvoSign(_Base):
         self.team = AsyncTeam(self)
         self.contacts = AsyncContacts(self)
         self.brand = AsyncBrand(self)
+        self.labels = AsyncLabels(self)
 
     async def aclose(self) -> None:
         if self._own_client:

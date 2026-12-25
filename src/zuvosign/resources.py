@@ -31,12 +31,19 @@ from .types import (
     EnvelopesRemindParams,
     EnvelopesScheduleParams,
     EnvelopesSetFieldsParamsField,
+    EnvelopesSetLabelsParams,
     EnvelopesUpdateParams,
     EnvelopesUseFormFieldsParams,
     EnvelopesVoidParams,
     Event,
     EventsListParams,
     EventsListResponse,
+    LabelsCreateParams,
+    LabelsCreateResponse,
+    LabelsDeleteResponse,
+    LabelsListResponse,
+    LabelsUpdateParams,
+    LabelsUpdateResponse,
     RecipientsAddParams,
     RecipientsReplaceParams,
     RecipientsUpdateParams,
@@ -145,6 +152,10 @@ class Envelopes(_Resource):
     def set_fields(self, id: str, fields: Sequence[EnvelopesSetFieldsParamsField], *, idempotency_key: Optional[str] = None) -> Envelope:
         """Replace every field of a draft."""
         return cast(Envelope, self._c._call("putEnvelopesByIdFields", {"id": id}, body={"fields": list(fields)}, idempotency_key=idempotency_key))
+
+    def set_labels(self, id: str, params: Optional[EnvelopesSetLabelsParams] = None, *, idempotency_key: Optional[str] = None, **kwargs: Any) -> Envelope:
+        """Put labels on an envelope (add=[...]) or take them off (remove=[...]). Turned on per account."""
+        return cast(Envelope, self._c._call("postEnvelopesByIdLabels", {"id": id}, body=merge(params, **kwargs), idempotency_key=idempotency_key))
 
     def use_form_fields(self, id: str, index: int, params: Optional[EnvelopesUseFormFieldsParams] = None, *, idempotency_key: Optional[str] = None, **kwargs: Any) -> Envelope:
         """Turn the PDF's own form fields of document `index` into fields for one person (recipient_id)."""
@@ -341,6 +352,23 @@ class Contacts(_Resource):
         return cast(ContactsDeleteResponse, self._c._call("deleteContactsById", {"id": id}, idempotency_key=idempotency_key))
 
 
+class Labels(_Resource):
+    """Labels for your envelopes, private to your account or team (at most 100). Turned on per account."""
+
+    def list(self) -> LabelsListResponse:
+        return cast(LabelsListResponse, self._c._call("getLabels"))
+
+    def create(self, params: Optional[LabelsCreateParams] = None, *, idempotency_key: Optional[str] = None, **kwargs: Any) -> LabelsCreateResponse:
+        return cast(LabelsCreateResponse, self._c._call("postLabels", body=merge(params, **kwargs), idempotency_key=idempotency_key))
+
+    def update(self, id: str, params: Optional[LabelsUpdateParams] = None, *, idempotency_key: Optional[str] = None, **kwargs: Any) -> LabelsUpdateResponse:
+        return cast(LabelsUpdateResponse, self._c._call("patchLabelsById", {"id": id}, body=merge(params, **kwargs), idempotency_key=idempotency_key))
+
+    def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> LabelsDeleteResponse:
+        """Delete a label: it comes off every envelope; no envelope is deleted."""
+        return cast(LabelsDeleteResponse, self._c._call("deleteLabelsById", {"id": id}, idempotency_key=idempotency_key))
+
+
 class Brand(_Resource):
     def get(self) -> BrandGetResponse:
         """The team's brand as signers see it (Pro)."""
@@ -413,6 +441,10 @@ class AsyncEnvelopes(_AsyncResource):
     async def set_fields(self, id: str, fields: Sequence[EnvelopesSetFieldsParamsField], *, idempotency_key: Optional[str] = None) -> Envelope:
         """Replace every field of a draft."""
         return cast(Envelope, await self._c._call("putEnvelopesByIdFields", {"id": id}, body={"fields": list(fields)}, idempotency_key=idempotency_key))
+
+    async def set_labels(self, id: str, params: Optional[EnvelopesSetLabelsParams] = None, *, idempotency_key: Optional[str] = None, **kwargs: Any) -> Envelope:
+        """Put labels on an envelope (add=[...]) or take them off (remove=[...]). Turned on per account."""
+        return cast(Envelope, await self._c._call("postEnvelopesByIdLabels", {"id": id}, body=merge(params, **kwargs), idempotency_key=idempotency_key))
 
     async def use_form_fields(self, id: str, index: int, params: Optional[EnvelopesUseFormFieldsParams] = None, *, idempotency_key: Optional[str] = None, **kwargs: Any) -> Envelope:
         """Turn the PDF's own form fields of document `index` into fields for one person (recipient_id)."""
@@ -607,6 +639,23 @@ class AsyncContacts(_AsyncResource):
 
     async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> ContactsDeleteResponse:
         return cast(ContactsDeleteResponse, await self._c._call("deleteContactsById", {"id": id}, idempotency_key=idempotency_key))
+
+
+class AsyncLabels(_AsyncResource):
+    """Labels for your envelopes, private to your account or team (at most 100). Turned on per account."""
+
+    async def list(self) -> LabelsListResponse:
+        return cast(LabelsListResponse, await self._c._call("getLabels"))
+
+    async def create(self, params: Optional[LabelsCreateParams] = None, *, idempotency_key: Optional[str] = None, **kwargs: Any) -> LabelsCreateResponse:
+        return cast(LabelsCreateResponse, await self._c._call("postLabels", body=merge(params, **kwargs), idempotency_key=idempotency_key))
+
+    async def update(self, id: str, params: Optional[LabelsUpdateParams] = None, *, idempotency_key: Optional[str] = None, **kwargs: Any) -> LabelsUpdateResponse:
+        return cast(LabelsUpdateResponse, await self._c._call("patchLabelsById", {"id": id}, body=merge(params, **kwargs), idempotency_key=idempotency_key))
+
+    async def delete(self, id: str, *, idempotency_key: Optional[str] = None) -> LabelsDeleteResponse:
+        """Delete a label: it comes off every envelope; no envelope is deleted."""
+        return cast(LabelsDeleteResponse, await self._c._call("deleteLabelsById", {"id": id}, idempotency_key=idempotency_key))
 
 
 class AsyncBrand(_AsyncResource):

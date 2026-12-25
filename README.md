@@ -20,7 +20,8 @@ pip install zuvosign
 
 ## Your first request
 
-Make a test key (it starts with `zs_test_`) under Developers on zuvosign.com, then:
+Make a test key (it starts with `zs_test_`) under Developers on zuvosign.com. Give the key the
+Download files permission too if you want to get the signed PDF. Then:
 
 ```bash
 export ZUVOSIGN_API_KEY=zs_test_...
